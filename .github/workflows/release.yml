@@ -57,7 +57,10 @@ jobs:
           ./gradlew publishAllPublicationsToGitHubPackagesRepository --no-daemon
 
   publish-maven-central-snapshot:
-    if: github.event_name != 'pull_request'
+    if: >-
+      github.ref == 'refs/heads/master' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      vars.NGE_PUBLISH_SNAPSHOTS == 'true'
     needs: build
     runs-on: ubuntu-latest
     permissions:
