@@ -9,12 +9,21 @@ def repoSlug = providers.environmentVariable("GITHUB_REPOSITORY")
         .get()
 def projectUrl = "https://github.com/${repoSlug}"
 
+apply from: 'gradle/nge-release-repositories.gradle'
+
+def selectedVersion = providers.gradleProperty('releaseVersion')
+        .orElse(providers.environmentVariable('PROJECT_VERSION')).getOrElse('1.0.0-SNAPSHOT')
+        .replaceFirst(/^v(?=[0-9])/, '')
+if (ngeReleaseCandidate && selectedVersion =~ /(?i)-(SNAPSHOT|RC)(?:$|[-.])/) {
+    throw new GradleException('Set -PreleaseVersion to the final artifact version for an RC build')
+}
+
 allprojects {
     group = 'org.ngengine'
-    version = providers.environmentVariable("PROJECT_VERSION").orElse("1.0.0-SNAPSHOT").get()
+    version = selectedVersion
 
     repositories {
-        mavenCentral()
+        rootProject.ngeDependencyRepositories(delegate, selectedVersion.endsWith('-SNAPSHOT'))
     }
 }
 
@@ -75,6 +84,10 @@ subprojects {
             }
         }
         repositories {
+            if (rootProject.ngeReleaseCandidate) {
+                rootProject.ngeStagingPublication(delegate)
+                return
+            }
             maven {
                 name = "GitHubPackages"
                 url = uri("https://maven.pkg.github.com/${repoSlug}")
@@ -96,7 +109,7 @@ subprojects {
     }
 }
 
-nexusPublishing {
+if (!ngeReleaseCandidate) nexusPublishing {
     repositories {
         sonatype {
             username = providers.environmentVariable("SONATYPE_USERNAME").orNull
@@ -104,6 +117,12 @@ nexusPublishing {
             nexusUrl.set(uri("https://ossrh-staging-api.central.sonatype.com/service/local/"))
             snapshotRepositoryUrl.set(uri("https://central.sonatype.com/repository/maven-snapshots/"))
         }
+    }
+}
+
+if (ngeReleaseCandidate) {
+    tasks.register('publishReleaseCandidate') {
+        dependsOn subprojects.collect { "${it.path}:publishAllPublicationsToNgeStagingRepository" }
     }
 }
 
