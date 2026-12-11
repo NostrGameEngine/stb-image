@@ -78,6 +78,7 @@ jobs:
 
       - name: Publish snapshot to Maven Central (optional)
         env:
+          ORG_GRADLE_PROJECT_ngeRegistryToken: ${{ secrets.NGE_MAVEN_PUBLISH_TOKEN }}
           SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
           SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
           SIGNING_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
@@ -87,7 +88,7 @@ jobs:
             echo "Maven Central snapshot publish skipped (missing secrets)."
             exit 0
           fi
-          ./gradlew publishToSonatype --no-daemon
+          ./gradlew publishToSonatype --no-daemon ${{ secrets.NGE_MAVEN_PUBLISH_TOKEN != '' && 'publishAllPublicationsToNgeRegistryRepository' || '' }}
 
   publish-maven-central-release:
     if: github.event_name == 'release'
@@ -108,6 +109,7 @@ jobs:
 
       - name: Publish release to Maven Central (optional)
         env:
+          ORG_GRADLE_PROJECT_ngeRegistryToken: ${{ secrets.NGE_MAVEN_PUBLISH_TOKEN }}
           SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
           SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
           SIGNING_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
@@ -119,7 +121,7 @@ jobs:
             exit 0
           fi
           export PROJECT_VERSION="${PROJECT_VERSION#v}"
-          ./gradlew publishToSonatype closeAndReleaseSonatypeStagingRepository --no-daemon
+          ./gradlew publishToSonatype closeAndReleaseSonatypeStagingRepository --no-daemon ${{ secrets.NGE_MAVEN_PUBLISH_TOKEN != '' && 'publishAllPublicationsToNgeRegistryRepository' || '' }}
 
   build-javadocs:
     needs: build
